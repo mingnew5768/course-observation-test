@@ -345,6 +345,7 @@ textarea.lg { min-height: 180px; }
         <input type="file" accept=".json" onchange="loadProject(event)" style="display:none">
         <span style="display:block;width:100%;padding:8px;border-radius:6px;font-size:0.75rem;border:1px solid rgba(255,255,255,0.15);background:transparent;color:rgba(255,255,255,0.6);cursor:pointer;text-align:center;transition:all 0.15s;" onmouseover="this.style.background='rgba(255,255,255,0.08)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='rgba(255,255,255,0.6)'">📂 開啟專案</span>
       </label>
+      <button onclick="changeApiKey()" style="margin-top:6px">🔑 設定 API Key</button>
     </div>
   </aside>
 
@@ -580,6 +581,39 @@ let tempObs = [];
 let currentFieldMgrMode = 'obs'; // 'obs' | 'sup'
 let charts = {};
 
+// ===== API 設定 =====
+const WORKER_URL = 'https://course-observation-proxy.iocloudy.workers.dev';
+let apiKey = localStorage.getItem('co_api_key') || '';
+
+async function callClaudeAPI(payload) {
+  if (!apiKey) {
+    const inputKey = prompt('請輸入您的 Anthropic API Key（可在 console.anthropic.com 取得）：');
+    if (!inputKey) throw new Error('未提供 API Key');
+    apiKey = inputKey.trim();
+    localStorage.setItem('co_api_key', apiKey);
+  }
+  const res = await fetch(WORKER_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-api-key': apiKey },
+    body: JSON.stringify(payload)
+  });
+  if (res.status === 401 || res.status === 403) {
+    localStorage.removeItem('co_api_key');
+    apiKey = '';
+    throw new Error('API Key 無效，請重新輸入');
+  }
+  return res;
+}
+
+function changeApiKey() {
+  const inputKey = prompt('請輸入新的 Anthropic API Key：', apiKey);
+  if (inputKey !== null && inputKey.trim()) {
+    apiKey = inputKey.trim();
+    localStorage.setItem('co_api_key', apiKey);
+    alert('✅ API Key 已更新');
+  }
+}
+
 // ===== NAVIGATION =====
 function showPage(page) {
   ['welcome','project','session','compare'].forEach(p => {
@@ -725,13 +759,10 @@ async function processSyllabus(file) {
       : { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: base64 } };
 
     try {
-      const res = await fetch('https://api.anthropic.com/v1/messages', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model: 'claude-sonnet-4-6', max_tokens: 4000, messages: [{ role: 'user', content: [
+      const res = await callClaudeAPI({ model: 'claude-sonnet-4-6', max_tokens: 4000, messages: [{ role: 'user', content: [
           contentBlock,
           { type: 'text', text: '請將這份課程講義／教案的內容完整提取為文字（保留結構，如標題、章節、重點），輸出純文字即可，不需要JSON格式，不需要任何說明文字。' }
-        ]}] })
-      });
+        ]}] });
       const data = await res.json();
       const text = data.content.map(i=>i.text||'').join('').trim();
       project.syllabus = text;
@@ -806,13 +837,10 @@ async function processPDF(file) {
       : { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: base64 } };
 
     try {
-      const res = await fetch('https://api.anthropic.com/v1/messages', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model: 'claude-sonnet-4-6', max_tokens: 1200, messages: [{ role: 'user', content: [
+      const res = await callClaudeAPI({ model: 'claude-sonnet-4-6', max_tokens: 1200, messages: [{ role: 'user', content: [
           contentBlock,
           { type: 'text', text: '這份文件或圖片可能是課程名單／工作坊報名表。請擷取以下資訊，只輸出JSON格式，找不到的欄位填空字串，不要任何其他文字：\n{"names":["學員姓名1","學員姓名2"],"teacher":"授課老師或主辦講師姓名（若有，通常標示為老師、講師、主辦人）","courseName":"課程或工作坊名稱（通常在標題）","startDate":"開課日期，格式YYYY-MM-DD，若有多個日期取最早的一個，若只有月日無年份則假設為今年"}' }
-        ]}] })
-      });
+        ]}] });
       const data = await res.json();
       const parsed = JSON.parse(data.content.map(i=>i.text||'').join('').replace(/`{3}json|`{3}/g,'').trim());
 
@@ -1069,10 +1097,7 @@ ${syllabusText}
 scores.engagement 和 scores.focus 請給出 1-10 的整數評分（engagement=本堂整體學員投入程度，focus=老師課程聚焦度）。`;
 
   try {
-    const res = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model: 'claude-sonnet-4-6', max_tokens: 5000, messages: [{ role: 'user', content: prompt }] })
-    });
+    const res = await callClaudeAPI({ model: 'claude-sonnet-4-6', max_tokens: 5000, messages: [{ role: 'user', content: prompt }] });
     const data = await res.json();
     const parsed = JSON.parse(data.content.map(i=>i.text||'').join('').replace(/`{3}json|`{3}/g,'').trim());
     s.report = parsed.sections;
@@ -1261,10 +1286,7 @@ ${sessionsData.map(s=>'【'+s.session+'】'+s.date+'\n投入分數：'+s.engagem
 student_tracks 只包含有觀察記錄的學員。`;
 
   try {
-    const res = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model: 'claude-sonnet-4-6', max_tokens: 3000, messages: [{ role: 'user', content: prompt }] })
-    });
+    const res = await callClaudeAPI({ model: 'claude-sonnet-4-6', max_tokens: 3000, messages: [{ role: 'user', content: prompt }] });
     const data = await res.json();
     const parsed = JSON.parse(data.content.map(i=>i.text||'').join('').replace(/`{3}json|`{3}/g,'').trim());
 
