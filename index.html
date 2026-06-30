@@ -469,6 +469,16 @@ textarea.lg { min-height: 180px; }
         <div class="card">
           <div class="card-title"><span class="num">C</span>課程內容（逐字稿／觀察筆記）</div>
           <p style="font-size:0.74rem;color:var(--ink-muted);margin-bottom:8px">用於分析老師教學內容、聚焦度與課程結構。</p>
+
+          <div style="background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin-bottom:10px">
+            <label style="font-size:0.73rem;color:var(--ink-light);display:block;margin-bottom:6px">📝 從 Notion 公開分享連結讀取（讀取完成請記得關閉分享）</label>
+            <div style="display:flex;gap:6px">
+              <input type="text" id="notion-url" placeholder="貼上 Notion 公開分享連結…" style="flex:1">
+              <button class="btn-sm" onclick="fetchNotionContent()" style="white-space:nowrap">📥 讀取內容</button>
+            </div>
+            <div class="pdf-status" id="notion-status"></div>
+          </div>
+
           <textarea class="lg" id="s-transcript" placeholder="請貼入逐字稿、即時觀察筆記或課後回憶整理……"></textarea>
         </div>
 
@@ -611,6 +621,51 @@ function changeApiKey() {
     apiKey = inputKey.trim();
     localStorage.setItem('co_api_key', apiKey);
     alert('✅ API Key 已更新');
+  }
+}
+
+// ===== NOTION 連結讀取 =====
+async function fetchNotionContent() {
+  const url = document.getElementById('notion-url').value.trim();
+  const status = document.getElementById('notion-status');
+  if (!url) { alert('請先貼上 Notion 公開分享連結'); return; }
+  if (!url.includes('notion.so') && !url.includes('notion.site')) {
+    status.textContent = '⚠️ 這似乎不是 Notion 連結，請確認網址正確';
+    status.className = 'pdf-status v';
+    status.style.color = 'var(--danger)';
+    return;
+  }
+
+  status.textContent = '⏳ 正在讀取 Notion 頁面內容…';
+  status.className = 'pdf-status v';
+  status.style.color = 'var(--ink-muted)';
+
+  try {
+    const res = await fetch(WORKER_URL + '?mode=fetch-url', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url })
+    });
+    if (!res.ok) throw new Error('讀取失敗，狀態碼：' + res.status);
+    const data = await res.json();
+    const pageText = data.text || '';
+
+    if (!pageText.trim()) {
+      status.textContent = '❌ 讀不到內容，請確認該頁面已設為「公開分享」';
+      status.style.color = 'var(--danger)';
+      return;
+    }
+
+    const transcriptEl = document.getElementById('s-transcript');
+    const existing = transcriptEl.value.trim();
+    transcriptEl.value = existing ? existing + '\n\n' + pageText : pageText;
+
+    status.textContent = '✅ 讀取成功，內容已填入下方欄位。請記得回 Notion 關閉此頁面的公開分享。';
+    status.style.color = 'var(--success)';
+  } catch (err) {
+    console.error(err);
+    status.textContent = '❌ 讀取失敗：' + err.message;
+    status.style.color = 'var(--danger)';
   }
 }
 
