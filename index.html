@@ -1,0 +1,1419 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>課程觀察系統</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/docx/7.8.2/docx.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;600;700&family=Noto+Sans+TC:wght@300;400;500&display=swap');
+
+:root {
+  --ink: #1c1c2e;
+  --ink-light: #4a4a6a;
+  --ink-muted: #9090aa;
+  --bg: #f5f4f0;
+  --bg-card: #ffffff;
+  --accent: #3d5a80;
+  --accent-light: #e8eef5;
+  --accent-warm: #c97d4e;
+  --accent-warm-light: #fdf0e8;
+  --border: #dddde8;
+  --section-bg: #f0f2f8;
+  --success: #4a7c59;
+  --success-light: #e8f5ee;
+  --danger: #c0392b;
+  --radius: 10px;
+  --sidebar-w: 220px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Noto Sans TC', sans-serif; background: var(--bg); color: var(--ink); min-height: 100vh; }
+
+/* ===== APP SHELL ===== */
+.app { display: flex; min-height: 100vh; }
+
+/* ===== SIDEBAR ===== */
+.sidebar {
+  width: var(--sidebar-w); background: var(--ink); color: #fff;
+  display: flex; flex-direction: column; position: fixed; top: 0; left: 0; height: 100vh; z-index: 50;
+  transition: transform 0.25s;
+}
+.sidebar-logo {
+  padding: 22px 20px 16px;
+  border-bottom: 1px solid rgba(255,255,255,0.08);
+}
+.sidebar-logo h1 { font-family: 'Noto Serif TC', serif; font-size: 1rem; font-weight: 600; letter-spacing: 0.05em; line-height: 1.4; }
+.sidebar-logo p { font-size: 0.68rem; color: #8890aa; margin-top: 3px; }
+
+.sidebar-project {
+  padding: 14px 16px;
+  border-bottom: 1px solid rgba(255,255,255,0.08);
+  font-size: 0.75rem;
+}
+.sidebar-project .proj-label { color: #8890aa; margin-bottom: 4px; }
+.sidebar-project .proj-name { font-weight: 500; color: #fff; font-size: 0.82rem; }
+
+.sidebar-nav { flex: 1; padding: 10px 0; overflow-y: auto; }
+.nav-section { padding: 10px 16px 4px; font-size: 0.65rem; color: #8890aa; letter-spacing: 0.1em; text-transform: uppercase; }
+.nav-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 9px 16px; font-size: 0.8rem; color: rgba(255,255,255,0.6);
+  cursor: pointer; transition: all 0.15s; border-left: 2px solid transparent;
+}
+.nav-item:hover { background: rgba(255,255,255,0.06); color: #fff; }
+.nav-item.active { background: rgba(61,90,128,0.4); color: #fff; border-left-color: var(--accent-warm); }
+.nav-item .nav-icon { font-size: 0.9rem; width: 18px; text-align: center; }
+
+.session-list { padding: 0 10px; }
+.session-chip {
+  display: flex; align-items: center; gap: 6px;
+  padding: 7px 10px; border-radius: 6px; font-size: 0.75rem;
+  color: rgba(255,255,255,0.5); cursor: pointer; transition: all 0.15s;
+  margin-bottom: 2px;
+}
+.session-chip:hover { background: rgba(255,255,255,0.06); color: #fff; }
+.session-chip.active { background: rgba(61,90,128,0.5); color: #fff; }
+.session-chip .chip-num { width: 20px; height: 20px; background: rgba(255,255,255,0.1); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 0.65rem; flex-shrink: 0; }
+.session-chip.active .chip-num { background: var(--accent-warm); }
+
+.sidebar-footer { padding: 14px 16px; border-top: 1px solid rgba(255,255,255,0.08); }
+.sidebar-footer button {
+  width: 100%; padding: 8px; border-radius: 6px; font-size: 0.75rem;
+  border: 1px solid rgba(255,255,255,0.15); background: transparent;
+  color: rgba(255,255,255,0.6); cursor: pointer; transition: all 0.15s; margin-bottom: 6px;
+  font-family: 'Noto Sans TC', sans-serif;
+}
+.sidebar-footer button:hover { background: rgba(255,255,255,0.08); color: #fff; }
+
+/* ===== MAIN ===== */
+.main { margin-left: var(--sidebar-w); flex: 1; display: flex; flex-direction: column; min-height: 100vh; }
+
+.topbar {
+  background: var(--bg-card); border-bottom: 1px solid var(--border);
+  padding: 14px 32px; display: flex; align-items: center; justify-content: space-between;
+  position: sticky; top: 0; z-index: 40;
+}
+.topbar-title { font-family: 'Noto Serif TC', serif; font-size: 1rem; font-weight: 600; color: var(--ink); }
+.topbar-sub { font-size: 0.72rem; color: var(--ink-muted); margin-top: 2px; }
+.topbar-actions { display: flex; gap: 8px; }
+
+.content { flex: 1; padding: 28px 32px; max-width: 900px; }
+
+/* ===== CARDS ===== */
+.card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); padding: 22px; margin-bottom: 16px; }
+.card-title {
+  font-family: 'Noto Serif TC', serif; font-size: 0.92rem; font-weight: 600;
+  color: var(--accent); margin-bottom: 16px; padding-bottom: 10px;
+  border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 8px;
+}
+.card-title .num { width: 22px; height: 22px; background: var(--accent); color: #fff; border-radius: 50%; font-size: 0.68rem; display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-family: 'Noto Sans TC', sans-serif; }
+
+/* ===== FORM ===== */
+.fg { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+.fg.s1 { grid-template-columns: 1fr; }
+.fg.s3 { grid-template-columns: 1fr 1fr 1fr; }
+.field { display: flex; flex-direction: column; gap: 5px; }
+label { font-size: 0.75rem; font-weight: 500; color: var(--ink-light); }
+input[type="text"], input[type="date"], input[type="number"], select, textarea {
+  border: 1px solid var(--border); border-radius: 6px; padding: 8px 11px;
+  font-size: 0.84rem; font-family: 'Noto Sans TC', sans-serif; color: var(--ink);
+  background: var(--bg); transition: border-color 0.2s; outline: none; width: 100%;
+}
+input:focus, select:focus, textarea:focus { border-color: var(--accent); background: #fff; }
+textarea { resize: vertical; min-height: 72px; line-height: 1.6; }
+textarea.lg { min-height: 180px; }
+
+/* ===== BUTTONS ===== */
+.btn { padding: 8px 18px; border-radius: 6px; font-size: 0.8rem; font-family: 'Noto Sans TC', sans-serif; cursor: pointer; border: 1px solid var(--border); transition: all 0.15s; }
+.btn-primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+.btn-primary:hover { background: #2d4a70; }
+.btn-outline { background: #fff; color: var(--ink-light); }
+.btn-outline:hover { border-color: var(--accent); color: var(--accent); }
+.btn-warm { background: var(--accent-warm); color: #fff; border-color: var(--accent-warm); }
+.btn-warm:hover { background: #b86d3e; }
+.btn-sm { padding: 5px 12px; font-size: 0.74rem; border-radius: 5px; font-family: 'Noto Sans TC', sans-serif; cursor: pointer; border: 1px solid var(--accent); background: var(--accent); color: #fff; transition: all 0.15s; white-space: nowrap; }
+.btn-sm.sec { background: #fff; color: var(--accent); }
+.btn-sm.sec:hover { background: var(--accent-light); }
+.btn-sm.danger { background: #fff; color: var(--danger); border-color: var(--danger); }
+.add-row { display: flex; gap: 8px; margin-top: 8px; }
+.add-row input { flex: 1; }
+
+.analyze-btn {
+  width: 100%; padding: 14px; background: var(--accent); color: #fff; border: none;
+  border-radius: var(--radius); font-size: 0.92rem; font-family: 'Noto Serif TC', serif;
+  font-weight: 600; letter-spacing: 0.05em; cursor: pointer; transition: background 0.2s; margin-top: 6px;
+}
+.analyze-btn:hover { background: #2d4a70; }
+
+/* ===== DROP ZONE ===== */
+.drop-zone {
+  border: 2px dashed var(--border); border-radius: var(--radius);
+  padding: 24px; text-align: center; cursor: pointer; transition: all 0.2s;
+  background: var(--bg); position: relative;
+}
+.drop-zone:hover, .drop-zone.dragover { border-color: var(--accent); background: var(--accent-light); }
+.drop-zone input[type="file"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+.drop-icon { font-size: 1.6rem; margin-bottom: 5px; }
+.drop-text { font-size: 0.8rem; color: var(--ink-light); }
+.drop-hint { font-size: 0.7rem; color: var(--ink-muted); margin-top: 2px; }
+.pdf-status { font-size: 0.76rem; margin-top: 7px; display: none; }
+.pdf-status.v { display: block; }
+
+/* ===== STUDENT LIST ===== */
+.student-list { margin-top: 12px; display: flex; flex-direction: column; gap: 5px; }
+.student-item { display: flex; align-items: center; gap: 8px; padding: 8px 11px; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; }
+.s-avatar { width: 28px; height: 28px; background: var(--accent-light); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 0.72rem; color: var(--accent); font-weight: 600; flex-shrink: 0; }
+.s-name { flex: 1; font-size: 0.84rem; font-weight: 500; }
+.s-obs-count { font-size: 0.7rem; color: var(--ink-muted); }
+.s-obs-btn { padding: 3px 10px; border-radius: 4px; font-size: 0.7rem; border: 1px solid var(--border); background: #fff; cursor: pointer; color: var(--ink-light); transition: all 0.15s; }
+.s-obs-btn:hover, .s-obs-btn.has { border-color: var(--accent); color: var(--accent); background: var(--accent-light); }
+.s-del { padding: 3px 7px; border-radius: 4px; font-size: 0.7rem; border: 1px solid var(--border); background: #fff; cursor: pointer; color: var(--ink-muted); }
+.s-del:hover { border-color: var(--danger); color: var(--danger); }
+
+/* ===== FIELD TAGS ===== */
+.field-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.field-tag { display: flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 16px; font-size: 0.73rem; background: var(--accent-light); color: var(--accent); border: 1px solid #c8d8e8; }
+.field-tag input { border: none; background: transparent; outline: none; font-size: 0.73rem; color: var(--accent); padding: 0; font-family: 'Noto Sans TC', sans-serif; min-width: 40px; }
+.del-field { cursor: pointer; color: var(--ink-muted); font-size: 0.62rem; }
+.del-field:hover { color: var(--danger); }
+
+/* ===== MODALS ===== */
+.modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 200; align-items: center; justify-content: center; }
+.modal-overlay.open { display: flex; }
+.modal { background: #fff; border-radius: var(--radius); width: 92%; max-width: 600px; max-height: 88vh; overflow-y: auto; padding: 24px; box-shadow: 0 20px 60px rgba(0,0,0,0.2); }
+.modal-title { font-family: 'Noto Serif TC', serif; font-size: 0.98rem; font-weight: 600; color: var(--ink); margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+.modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+.btn-cancel { padding: 7px 16px; border-radius: 6px; font-size: 0.78rem; border: 1px solid var(--border); background: #fff; cursor: pointer; color: var(--ink-light); font-family: 'Noto Sans TC', sans-serif; }
+.btn-save { padding: 7px 16px; border-radius: 6px; font-size: 0.78rem; border: none; background: var(--accent); color: #fff; cursor: pointer; font-family: 'Noto Sans TC', sans-serif; }
+
+/* ===== OBS CARDS ===== */
+.obs-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+.obs-card { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.obs-card-head { background: var(--section-bg); padding: 7px 12px; display: flex; align-items: center; justify-content: space-between; }
+.obs-card-num { font-size: 0.7rem; color: var(--ink-muted); }
+.obs-card-del { font-size: 0.7rem; color: var(--danger); cursor: pointer; border: none; background: none; padding: 2px 5px; font-family: 'Noto Sans TC', sans-serif; }
+.obs-card-body { padding: 10px 12px; display: flex; flex-direction: column; gap: 7px; }
+.obs-field { display: flex; flex-direction: column; gap: 3px; }
+.obs-field label { font-size: 0.7rem; color: var(--ink-muted); }
+.obs-field input, .obs-field textarea, .obs-field select { font-size: 0.8rem; padding: 5px 9px; }
+.obs-field textarea { min-height: 50px; }
+.add-obs-btn { width: 100%; padding: 8px; border: 1px dashed var(--border); border-radius: 6px; background: var(--bg); color: var(--ink-muted); font-size: 0.78rem; cursor: pointer; transition: all 0.15s; font-family: 'Noto Sans TC', sans-serif; }
+.add-obs-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-light); }
+
+/* ===== REPORT ===== */
+.report-header-box { background: var(--ink); color: #fff; border-radius: var(--radius); padding: 24px 28px; margin-bottom: 18px; }
+.report-header-box h2 { font-family: 'Noto Serif TC', serif; font-size: 1.2rem; margin-bottom: 12px; }
+.report-meta { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.meta-item .ml { font-size: 0.68rem; color: #aab; margin-bottom: 2px; }
+.meta-item .mv { font-size: 0.82rem; color: #fff; font-weight: 500; }
+.report-notice { background: var(--accent-light); border-left: 3px solid var(--accent); border-radius: 0 6px 6px 0; padding: 10px 13px; font-size: 0.74rem; color: var(--ink-light); line-height: 1.7; margin-bottom: 18px; }
+
+.report-section { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: 12px; overflow: hidden; }
+.section-head { background: var(--section-bg); padding: 12px 20px; display: flex; align-items: center; gap: 10px; cursor: pointer; user-select: none; }
+.section-head .s-num { width: 24px; height: 24px; background: var(--accent); color: #fff; border-radius: 50%; font-size: 0.7rem; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.section-head h3 { font-family: 'Noto Serif TC', serif; font-size: 0.88rem; font-weight: 600; color: var(--ink); flex: 1; }
+.section-head .chev { font-size: 0.65rem; color: var(--ink-muted); transition: transform 0.2s; }
+.section-head.collapsed .chev { transform: rotate(-90deg); }
+.section-body { padding: 16px 20px; line-height: 1.85; font-size: 0.84rem; color: var(--ink); }
+.section-body.hidden { display: none; }
+.section-body h4 { font-size: 0.76rem; font-weight: 500; color: var(--accent); margin: 12px 0 4px; }
+.section-body h4:first-child { margin-top: 0; }
+.section-body p { margin-bottom: 6px; }
+
+.tag { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 0.68rem; font-weight: 500; margin-right: 4px; }
+.tag-b { background: var(--accent-light); color: var(--accent); }
+.tag-w { background: var(--accent-warm-light); color: var(--accent-warm); }
+.tag-g { background: var(--success-light); color: var(--success); }
+
+.hl-box { background: linear-gradient(135deg, #e8eef5, #f0f8ff); border: 1px solid #c8d8e8; border-radius: 8px; padding: 13px 16px; margin-bottom: 10px; }
+.hl-title { font-size: 0.7rem; font-weight: 500; color: var(--accent); margin-bottom: 4px; }
+
+.src-card { border: 1px solid var(--border); border-radius: 8px; margin-bottom: 12px; overflow: hidden; }
+.src-head { background: var(--accent-light); padding: 9px 14px; display: flex; align-items: center; gap: 8px; }
+.src-av { width: 28px; height: 28px; background: var(--accent); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 0.72rem; color: #fff; font-weight: 600; flex-shrink: 0; }
+.src-name { font-weight: 600; font-size: 0.85rem; color: var(--accent); }
+.src-body { padding: 13px 14px; font-size: 0.82rem; line-height: 1.8; }
+.src-body h5 { font-size: 0.7rem; color: var(--accent); font-weight: 500; margin: 8px 0 3px; }
+.src-body h5:first-child { margin-top: 0; }
+
+.obs-timeline { border-left: 2px solid var(--border); padding-left: 13px; margin: 6px 0; }
+.obs-event { position: relative; margin-bottom: 8px; }
+.obs-event::before { content: ''; position: absolute; left: -18px; top: 5px; width: 7px; height: 7px; background: var(--accent); border-radius: 50%; }
+.obs-event-time { font-size: 0.68rem; color: var(--ink-muted); margin-bottom: 1px; }
+.obs-event-cat { display: inline-block; padding: 1px 7px; border-radius: 9px; font-size: 0.65rem; font-weight: 500; margin-right: 4px; }
+.cat-情緒 { background: var(--accent-warm-light); color: var(--accent-warm); }
+.cat-學習 { background: var(--success-light); color: var(--success); }
+.cat-參與 { background: var(--accent-light); color: var(--accent); }
+.cat-其他 { background: #f0f0f8; color: var(--ink-muted); }
+
+/* ===== LOADING ===== */
+.loading-wrap { display: none; flex-direction: column; align-items: center; padding: 60px 0; gap: 14px; }
+.loading-wrap.v { display: flex; }
+.spinner { width: 36px; height: 36px; border: 3px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.loading-text { font-size: 0.8rem; color: var(--ink-muted); }
+
+/* ===== WELCOME ===== */
+.welcome-hero { text-align: center; padding: 60px 20px; }
+.welcome-hero .wh-icon { font-size: 3rem; margin-bottom: 16px; }
+.welcome-hero h2 { font-family: 'Noto Serif TC', serif; font-size: 1.5rem; margin-bottom: 10px; color: var(--ink); }
+.welcome-hero p { font-size: 0.85rem; color: var(--ink-muted); margin-bottom: 28px; line-height: 1.8; }
+.welcome-actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+
+/* ===== PROJECT SETUP ===== */
+.setup-steps { display: flex; gap: 8px; margin-bottom: 24px; }
+.step-dot { width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 0.72rem; font-weight: 600; border: 2px solid var(--border); color: var(--ink-muted); flex-shrink: 0; }
+.step-dot.done { background: var(--success); border-color: var(--success); color: #fff; }
+.step-dot.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+.step-line { flex: 1; height: 2px; background: var(--border); align-self: center; }
+.step-line.done { background: var(--success); }
+
+/* ===== CROSS-SESSION COMPARE ===== */
+.compare-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 16px; }
+.compare-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; }
+.compare-card h4 { font-family: 'Noto Serif TC', serif; font-size: 0.85rem; font-weight: 600; color: var(--accent); margin-bottom: 12px; }
+.chart-wrap { position: relative; height: 200px; }
+
+.student-track-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: 12px; overflow: hidden; }
+.stc-head { background: var(--accent-light); padding: 10px 16px; display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.stc-body { padding: 14px 16px; display: none; font-size: 0.82rem; line-height: 1.8; }
+.stc-body.open { display: block; }
+
+.session-badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 0.68rem; font-weight: 500; background: var(--accent-light); color: var(--accent); margin-right: 4px; margin-bottom: 3px; }
+
+/* ===== ACTION BAR ===== */
+.action-bar { display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; }
+
+/* ===== MISC ===== */
+.divider { border: none; border-top: 1px solid var(--border); margin: 18px 0; }
+.checkbox-row { display: flex; align-items: center; gap: 8px; font-size: 0.82rem; color: var(--ink-light); cursor: pointer; }
+.empty-state { text-align: center; padding: 40px 20px; color: var(--ink-muted); font-size: 0.82rem; }
+
+@media (max-width: 768px) {
+  .sidebar { transform: translateX(-100%); }
+  .sidebar.open { transform: translateX(0); }
+  .main { margin-left: 0; }
+  .content { padding: 16px; }
+  .compare-grid { grid-template-columns: 1fr; }
+  .fg { grid-template-columns: 1fr; }
+  .fg.s3 { grid-template-columns: 1fr 1fr; }
+}
+
+@media print {
+  .sidebar, .topbar, .action-bar, .analyze-btn { display: none !important; }
+  .main { margin-left: 0; }
+  .section-body.hidden { display: block !important; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-logo">
+      <h1>課程觀察系統</h1>
+      <p>Course Observation System</p>
+    </div>
+    <div class="sidebar-project">
+      <div class="proj-label">目前專案</div>
+      <div class="proj-name" id="sb-proj-name">尚未建立專案</div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-section">主選單</div>
+      <div class="nav-item active" onclick="showPage('welcome')" id="nav-welcome">
+        <span class="nav-icon">🏠</span> 首頁
+      </div>
+      <div class="nav-item" onclick="showPage('project')" id="nav-project">
+        <span class="nav-icon">📁</span> 專案設定
+      </div>
+      <div class="nav-section" style="margin-top:8px">堂次記錄</div>
+      <div class="session-list" id="session-list-nav"></div>
+      <div class="nav-item" onclick="addSession()" id="nav-add-session" style="display:none">
+        <span class="nav-icon">＋</span> 新增堂次
+      </div>
+      <div class="nav-section" style="margin-top:8px">分析</div>
+      <div class="nav-item" onclick="showPage('compare')" id="nav-compare">
+        <span class="nav-icon">📊</span> 跨堂比較
+      </div>
+    </nav>
+    <div class="sidebar-footer">
+      <button onclick="saveProject()">💾 儲存專案</button>
+      <label style="display:block">
+        <input type="file" accept=".json" onchange="loadProject(event)" style="display:none">
+        <span style="display:block;width:100%;padding:8px;border-radius:6px;font-size:0.75rem;border:1px solid rgba(255,255,255,0.15);background:transparent;color:rgba(255,255,255,0.6);cursor:pointer;text-align:center;transition:all 0.15s;" onmouseover="this.style.background='rgba(255,255,255,0.08)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='rgba(255,255,255,0.6)'">📂 開啟專案</span>
+      </label>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <div class="main">
+    <div class="topbar">
+      <div>
+        <div class="topbar-title" id="topbar-title">課程觀察系統</div>
+        <div class="topbar-sub" id="topbar-sub">請先建立或開啟一個課程專案</div>
+      </div>
+      <div class="topbar-actions" id="topbar-actions"></div>
+    </div>
+
+    <div class="content">
+
+      <!-- PAGE: WELCOME -->
+      <div id="page-welcome">
+        <div class="welcome-hero">
+          <div class="wh-icon">📋</div>
+          <h2>課程觀察與分析系統</h2>
+          <p>建立課程專案，記錄每堂學員觀察，<br>AI 自動分析並產出跨堂比較報告。</p>
+          <div class="welcome-actions">
+            <button class="btn btn-primary" onclick="showPage('project')">＋ 建立新專案</button>
+            <label style="cursor:pointer">
+              <input type="file" accept=".json" onchange="loadProject(event)" style="display:none">
+              <span class="btn btn-outline" style="display:inline-block">📂 開啟已有專案</span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- PAGE: PROJECT SETUP -->
+      <div id="page-project" style="display:none">
+        <div class="card">
+          <div class="card-title"><span class="num">1</span>課程專案資訊</div>
+          <div class="fg">
+            <div class="field"><label>課程名稱</label><input type="text" id="proj-name" placeholder="例：人際關係高效能溝通工作坊"></div>
+            <div class="field"><label>授課老師</label><input type="text" id="proj-teacher" placeholder="老師姓名"></div>
+          </div>
+          <div class="fg s3">
+            <div class="field"><label>總堂數</label><input type="number" id="proj-total" placeholder="例：6" min="1"></div>
+            <div class="field"><label>課程開始日期</label><input type="date" id="proj-start"></div>
+            <div class="field"><label>觀察者</label><input type="text" id="proj-observer" placeholder="觀察者姓名"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span class="num">2</span>學員名單
+            <span style="margin-left:auto"><button class="btn-sm sec" onclick="openFieldMgr('obs')" style="font-size:0.7rem;padding:3px 9px">⚙️ 觀察欄位</button></span>
+          </div>
+          <div class="drop-zone" id="drop-zone">
+            <input type="file" accept=".pdf,.jpg,.jpeg,.png" onchange="handlePDF(event)">
+            <div class="drop-icon">📄</div>
+            <div class="drop-text">拖曳 PDF 或圖片名單，或點擊選擇</div>
+            <div class="drop-hint">AI 自動擷取學員姓名、課程名稱、老師、開課日期</div>
+          </div>
+          <div class="pdf-status" id="pdf-status"></div>
+          <div class="student-list" id="student-list"></div>
+          <div class="add-row">
+            <input type="text" id="new-student" placeholder="手動新增學員" onkeydown="if(event.key==='Enter')addStudent()">
+            <button class="btn-sm" onclick="addStudent()">＋ 新增</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span class="num">3</span>課程講義／教案（選填）</div>
+          <p style="font-size:0.75rem;color:var(--ink-muted);margin-bottom:10px">上傳後，AI 分析「老師課程聚焦度」時會比對講義內容與實際授課內容，判斷更精準。</p>
+          <div class="drop-zone" id="syllabus-drop-zone">
+            <input type="file" accept=".pdf,.jpg,.jpeg,.png,.txt" onchange="handleSyllabus(event)">
+            <div class="drop-icon">📘</div>
+            <div class="drop-text">拖曳課程講義／教案，或點擊選擇</div>
+            <div class="drop-hint">支援 PDF、圖片、文字檔</div>
+          </div>
+          <div class="pdf-status" id="syllabus-status"></div>
+          <div id="syllabus-preview" style="display:none;margin-top:10px;padding:10px 13px;background:var(--accent-light);border-radius:6px;font-size:0.78rem;color:var(--accent)">
+            <span id="syllabus-filename"></span>
+            <button class="btn-sm danger" style="margin-left:10px;padding:2px 8px;font-size:0.68rem" onclick="clearSyllabus()">移除</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span class="num">4</span>觀察者補充欄位設定
+            <span style="margin-left:auto"><button class="btn-sm sec" onclick="openFieldMgr('sup')" style="font-size:0.7rem;padding:3px 9px">⚙️ 管理欄位</button></span>
+          </div>
+          <p style="font-size:0.75rem;color:var(--ink-muted)">目前欄位：<span id="sup-field-preview"></span></p>
+        </div>
+
+        <button class="btn btn-warm" style="width:100%;padding:13px;font-size:0.9rem;font-family:'Noto Serif TC',serif;font-weight:600;border-radius:var(--radius);margin-top:4px" onclick="initProject()">
+          ✓ 建立專案，開始記錄
+        </button>
+      </div>
+
+      <!-- PAGE: SESSION RECORD -->
+      <div id="page-session" style="display:none">
+        <div class="card">
+          <div class="card-title"><span class="num">A</span>本堂基本資訊</div>
+          <div class="fg s3">
+            <div class="field"><label>堂次</label><input type="text" id="s-session" placeholder="例：第2堂／共6堂"></div>
+            <div class="field"><label>日期</label><input type="date" id="s-date"></div>
+            <div class="field"><label>觀察者</label><input type="text" id="s-observer"></div>
+          </div>
+          <div class="fg">
+            <div class="field"><label>觀察位置／時段</label><input type="text" id="s-position" placeholder="例：全程旁觀"></div>
+            <div class="field">
+              <label>是否全程在場</label>
+              <div style="display:flex;gap:16px;margin-top:4px;flex-wrap:wrap">
+                <label class="checkbox-row"><input type="radio" name="presence" value="yes" checked> 全程在場</label>
+                <label class="checkbox-row"><input type="radio" name="presence" value="no"> 缺席：<input type="text" id="s-absent" placeholder="時段" style="width:120px;margin-left:4px"></label>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span class="num">B</span>學員個別觀察</div>
+          <div class="student-list" id="session-student-list"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span class="num">C</span>課程內容（逐字稿／觀察筆記）</div>
+          <p style="font-size:0.74rem;color:var(--ink-muted);margin-bottom:8px">用於分析老師教學內容、聚焦度與課程結構。</p>
+          <textarea class="lg" id="s-transcript" placeholder="請貼入逐字稿、即時觀察筆記或課後回憶整理……"></textarea>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span class="num">D</span>觀察者現場補充（選填）
+            <span style="margin-left:auto"><button class="btn-sm sec" onclick="openFieldMgr('sup')" style="font-size:0.7rem;padding:3px 9px">⚙️ 管理欄位</button></span>
+          </div>
+          <div id="sup-fields-render"></div>
+        </div>
+
+        <button class="analyze-btn" onclick="analyzeSession()">🔍 AI 分析本堂課程</button>
+        <div style="margin-top:10px;text-align:center">
+          <button class="btn btn-outline" onclick="saveSessionData()" style="font-size:0.78rem">💾 儲存本堂記錄（不分析）</button>
+        </div>
+
+        <!-- 分析結果 -->
+        <div class="loading-wrap" id="s-loading"><div class="spinner"></div><div class="loading-text">AI 正在深度分析，請稍候…</div></div>
+        <div id="s-report" style="display:none">
+          <div style="height:20px"></div>
+          <div class="report-header-box">
+            <h2 id="sr-title">分析報告</h2>
+            <div class="report-meta">
+              <div class="meta-item"><div class="ml">堂次</div><div class="mv" id="sr-session">—</div></div>
+              <div class="meta-item"><div class="ml">日期</div><div class="mv" id="sr-date">—</div></div>
+              <div class="meta-item"><div class="ml">觀察者</div><div class="mv" id="sr-observer">—</div></div>
+            </div>
+          </div>
+          <div class="report-notice">📌 <strong>觀察限制說明：</strong>本報告依據觀察者現場觀察及課程內容撰寫，所有詮釋性評估均以具體事實為依據，事實記錄與觀察詮釋已明確區分。內容僅代表觀察者視角，供老師教學反思參考使用。</div>
+          <div class="action-bar">
+            <button class="btn btn-primary" onclick="window.print()">🖨 列印／PDF</button>
+            <button class="btn btn-outline" onclick="exportSessionWord()">📝 匯出 Word</button>
+            <button class="btn btn-outline" onclick="copySessionReport()">📋 複製文字</button>
+          </div>
+          <div id="s-report-sections"></div>
+        </div>
+      </div>
+
+      <!-- PAGE: COMPARE -->
+      <div id="page-compare" style="display:none">
+        <div id="compare-loading" class="loading-wrap"><div class="spinner"></div><div class="loading-text">AI 正在分析跨堂資料…</div></div>
+        <div id="compare-content" style="display:none">
+          <div class="action-bar">
+            <button class="btn btn-primary" onclick="runCompare()">🔄 重新分析</button>
+            <button class="btn btn-outline" onclick="exportCompareWord()">📝 匯出跨堂報告</button>
+          </div>
+          <div class="compare-grid">
+            <div class="compare-card">
+              <h4>📈 團體投入程度趨勢</h4>
+              <div class="chart-wrap"><canvas id="chart-engagement"></canvas></div>
+            </div>
+            <div class="compare-card">
+              <h4>🎯 老師聚焦度趨勢</h4>
+              <div class="chart-wrap"><canvas id="chart-focus"></canvas></div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-title">跨堂 AI 總結分析</div>
+            <div id="compare-summary" style="font-size:0.84rem;line-height:1.9;color:var(--ink)"></div>
+          </div>
+          <div class="card">
+            <div class="card-title">學員個別成長軌跡</div>
+            <div id="student-tracks"></div>
+          </div>
+        </div>
+        <div id="compare-empty" class="empty-state">需要至少 2 堂已分析的記錄才能進行跨堂比較。</div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- 觀察欄位管理 Modal -->
+<div class="modal-overlay" id="field-mgr-modal">
+  <div class="modal">
+    <div class="modal-title" id="field-mgr-title">⚙️ 管理欄位</div>
+    <div id="field-mgr-body"></div>
+    <div class="modal-actions"><button class="btn-save" onclick="closeFieldMgr()">完成</button></div>
+  </div>
+</div>
+
+<!-- 學員觀察 Modal -->
+<div class="modal-overlay" id="obs-modal">
+  <div class="modal">
+    <div class="modal-title" id="obs-modal-title">觀察記錄</div>
+    <div class="obs-list" id="obs-list"></div>
+    <button class="add-obs-btn" onclick="addObsEvent()">＋ 新增一筆觀察事件</button>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeObsModal()">取消</button>
+      <button class="btn-save" onclick="saveObs()">儲存</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===== STATE =====
+let project = {
+  name: '', teacher: '', totalSessions: 0, startDate: '', observer: '',
+  students: [],
+  syllabus: '', // 課程講義內容（文字提取後存放）
+  syllabusFileName: '',
+  obsFields: ['時間點', '類別', '觀察內容'],
+  catOptions: ['情緒', '學習', '參與', '其他'],
+  supFields: ['非語言觀察（表情、肢體語言、視訊畫面等）', '語言觀察（發言內容、語氣、用詞等）', '特殊事件記錄（衝突、情緒變化、技術問題等）'],
+  sessions: [] // { id, session, date, observer, position, presence, absent, transcript, supValues, observations:{name:[events]}, report:null, scores:{engagement,focus} }
+};
+let currentSessionIdx = null;
+let currentEditStudent = null;
+let tempObs = [];
+let currentFieldMgrMode = 'obs'; // 'obs' | 'sup'
+let charts = {};
+
+// ===== NAVIGATION =====
+function showPage(page) {
+  ['welcome','project','session','compare'].forEach(p => {
+    document.getElementById('page-'+p).style.display = p===page ? 'block' : 'none';
+  });
+  ['welcome','project','compare'].forEach(n => {
+    document.getElementById('nav-'+n).classList.toggle('active', n===page);
+  });
+  document.querySelectorAll('.session-chip').forEach(c => c.classList.remove('active'));
+  if (page === 'session' && currentSessionIdx !== null) {
+    const chip = document.querySelector(`.session-chip[data-idx="${currentSessionIdx}"]`);
+    if (chip) chip.classList.add('active');
+  }
+  const titles = { welcome:'首頁', project:'專案設定', session:'堂次記錄', compare:'跨堂比較' };
+  document.getElementById('topbar-title').textContent = page==='session' && currentSessionIdx!==null
+    ? `第 ${currentSessionIdx+1} 堂記錄`
+    : (titles[page]||'');
+  document.getElementById('topbar-sub').textContent = project.name || '請先建立專案';
+
+  if (page === 'compare') runCompare();
+}
+
+// ===== PROJECT =====
+function initProject() {
+  const name = document.getElementById('proj-name').value.trim();
+  if (!name) { alert('請填寫課程名稱'); return; }
+  project.name = name;
+  project.teacher = document.getElementById('proj-teacher').value;
+  project.totalSessions = parseInt(document.getElementById('proj-total').value) || 0;
+  project.startDate = document.getElementById('proj-start').value;
+  project.observer = document.getElementById('proj-observer').value;
+  document.getElementById('sb-proj-name').textContent = project.name;
+  document.getElementById('nav-add-session').style.display = 'flex';
+  if (project.sessions.length === 0) addSession();
+  else { renderSessionNav(); showPage('session'); }
+}
+
+function addSession() {
+  if (!project.name) { alert('請先完成專案設定'); showPage('project'); return; }
+  const idx = project.sessions.length;
+  project.sessions.push({
+    id: Date.now(), session: `第${idx+1}堂`, date: '', observer: project.observer,
+    position: '', presence: 'yes', absent: '', transcript: '',
+    supValues: {}, observations: {}, report: null, scores: { engagement: 0, focus: 0 }
+  });
+  renderSessionNav();
+  loadSessionPage(idx);
+}
+
+function renderSessionNav() {
+  const nav = document.getElementById('session-list-nav');
+  nav.innerHTML = '';
+  project.sessions.forEach((s, i) => {
+    const div = document.createElement('div');
+    div.className = 'session-chip' + (i === currentSessionIdx ? ' active' : '');
+    div.dataset.idx = i;
+    div.onclick = () => loadSessionPage(i);
+    div.innerHTML = `<span class="chip-num">${i+1}</span><span>${s.session || '第'+(i+1)+'堂'}</span>${s.report ? ' ✓' : ''}`;
+    nav.appendChild(div);
+  });
+}
+
+// ===== SESSION PAGE =====
+function loadSessionPage(idx) {
+  currentSessionIdx = idx;
+  const s = project.sessions[idx];
+  document.getElementById('s-session').value = s.session || '';
+  document.getElementById('s-date').value = s.date || '';
+  document.getElementById('s-observer').value = s.observer || project.observer || '';
+  document.getElementById('s-position').value = s.position || '';
+  document.getElementById('s-absent').value = s.absent || '';
+  document.querySelector(`input[name="presence"][value="${s.presence||'yes'}"]`).checked = true;
+  document.getElementById('s-transcript').value = s.transcript || '';
+  renderSessionStudents();
+  renderSupFieldsSession(s.supValues || {});
+  // 若已有分析結果
+  if (s.report) {
+    document.getElementById('s-report').style.display = 'block';
+    document.getElementById('sr-session').textContent = s.session;
+    document.getElementById('sr-date').textContent = s.date;
+    document.getElementById('sr-observer').textContent = s.observer;
+    document.getElementById('sr-title').textContent = `${project.name} — ${s.session} 觀察報告`;
+    renderReportSections(s.report, 's-report-sections');
+  } else {
+    document.getElementById('s-report').style.display = 'none';
+  }
+  showPage('session');
+}
+
+function saveSessionData() {
+  if (currentSessionIdx === null) return;
+  const s = project.sessions[currentSessionIdx];
+  s.session = document.getElementById('s-session').value;
+  s.date = document.getElementById('s-date').value;
+  s.observer = document.getElementById('s-observer').value;
+  s.position = document.getElementById('s-position').value;
+  s.presence = document.querySelector('input[name="presence"]:checked').value;
+  s.absent = document.getElementById('s-absent').value;
+  s.transcript = document.getElementById('s-transcript').value;
+  // supValues 已由 oninput 即時更新
+  renderSessionNav();
+}
+
+// ===== STUDENTS =====
+function handlePDF(e) { if (e.target.files[0]) processPDF(e.target.files[0]); }
+
+// ===== SYLLABUS (課程講義) =====
+function handleSyllabus(e) { if (e.target.files[0]) processSyllabus(e.target.files[0]); }
+
+async function processSyllabus(file) {
+  const status = document.getElementById('syllabus-status');
+  status.textContent = '⏳ 正在讀取課程講義…'; status.className = 'pdf-status v';
+
+  const isImage = file.type.startsWith('image/');
+  const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+  const isText = file.type === 'text/plain' || file.name.toLowerCase().endsWith('.txt');
+
+  if (!isImage && !isPdf && !isText) {
+    status.textContent = '❌ 請上傳 PDF、圖片或文字檔';
+    status.style.color = 'var(--danger)';
+    return;
+  }
+
+  if (isText) {
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      project.syllabus = e.target.result;
+      project.syllabusFileName = file.name;
+      showSyllabusPreview();
+      status.textContent = '✅ 講義已載入';
+      status.style.color = 'var(--success)';
+    };
+    reader.readAsText(file);
+    return;
+  }
+
+  const reader = new FileReader();
+  reader.onload = async function(e) {
+    const base64 = e.target.result.split(',')[1];
+    const mediaType = isImage ? file.type : 'application/pdf';
+    const contentBlock = isImage
+      ? { type: 'image', source: { type: 'base64', media_type: mediaType, data: base64 } }
+      : { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: base64 } };
+
+    try {
+      const res = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model: 'claude-sonnet-4-6', max_tokens: 4000, messages: [{ role: 'user', content: [
+          contentBlock,
+          { type: 'text', text: '請將這份課程講義／教案的內容完整提取為文字（保留結構，如標題、章節、重點），輸出純文字即可，不需要JSON格式，不需要任何說明文字。' }
+        ]}] })
+      });
+      const data = await res.json();
+      const text = data.content.map(i=>i.text||'').join('').trim();
+      project.syllabus = text;
+      project.syllabusFileName = file.name;
+      showSyllabusPreview();
+      status.textContent = '✅ 講義已擷取並儲存';
+      status.style.color = 'var(--success)';
+    } catch(err) {
+      console.error(err);
+      status.textContent = '❌ 擷取失敗，請重試或改用文字檔';
+      status.style.color = 'var(--danger)';
+    }
+  };
+  reader.readAsDataURL(file);
+}
+
+function showSyllabusPreview() {
+  const preview = document.getElementById('syllabus-preview');
+  const filenameEl = document.getElementById('syllabus-filename');
+  if (project.syllabus) {
+    filenameEl.textContent = `📘 ${project.syllabusFileName || '課程講義'}（已載入）`;
+    preview.style.display = 'block';
+  } else {
+    preview.style.display = 'none';
+  }
+}
+
+function clearSyllabus() {
+  project.syllabus = '';
+  project.syllabusFileName = '';
+  showSyllabusPreview();
+  const status = document.getElementById('syllabus-status');
+  if (status) { status.textContent = ''; status.className = 'pdf-status'; }
+}
+
+// ===== INIT =====
+document.addEventListener('DOMContentLoaded', function() {
+  const dz = document.getElementById('drop-zone');
+  if (dz) {
+    dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('dragover'); });
+    dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));
+    dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('dragover'); if (e.dataTransfer.files[0]) processPDF(e.dataTransfer.files[0]); });
+  }
+  const sdz = document.getElementById('syllabus-drop-zone');
+  if (sdz) {
+    sdz.addEventListener('dragover', e => { e.preventDefault(); sdz.classList.add('dragover'); });
+    sdz.addEventListener('dragleave', () => sdz.classList.remove('dragover'));
+    sdz.addEventListener('drop', e => { e.preventDefault(); sdz.classList.remove('dragover'); if (e.dataTransfer.files[0]) processSyllabus(e.dataTransfer.files[0]); });
+  }
+  updateSupFieldPreview();
+});
+
+async function processPDF(file) {
+  const status = document.getElementById('pdf-status');
+  status.textContent = '⏳ 正在擷取學員名單與課程資訊…'; status.className = 'pdf-status v';
+
+  const isImage = file.type.startsWith('image/');
+  const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+
+  if (!isImage && !isPdf) {
+    status.textContent = '❌ 請上傳 PDF 或圖片檔案（jpg/png）';
+    status.style.color = 'var(--danger)';
+    return;
+  }
+
+  const reader = new FileReader();
+  reader.onload = async function(e) {
+    const base64 = e.target.result.split(',')[1];
+    const mediaType = isImage ? file.type : 'application/pdf';
+    const contentBlock = isImage
+      ? { type: 'image', source: { type: 'base64', media_type: mediaType, data: base64 } }
+      : { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: base64 } };
+
+    try {
+      const res = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model: 'claude-sonnet-4-6', max_tokens: 1200, messages: [{ role: 'user', content: [
+          contentBlock,
+          { type: 'text', text: '這份文件或圖片可能是課程名單／工作坊報名表。請擷取以下資訊，只輸出JSON格式，找不到的欄位填空字串，不要任何其他文字：\n{"names":["學員姓名1","學員姓名2"],"teacher":"授課老師或主辦講師姓名（若有，通常標示為老師、講師、主辦人）","courseName":"課程或工作坊名稱（通常在標題）","startDate":"開課日期，格式YYYY-MM-DD，若有多個日期取最早的一個，若只有月日無年份則假設為今年"}' }
+        ]}] })
+      });
+      const data = await res.json();
+      const parsed = JSON.parse(data.content.map(i=>i.text||'').join('').replace(/`{3}json|`{3}/g,'').trim());
+
+      let importedCount = 0;
+      (parsed.names||[]).forEach(n => { if (n && !project.students.includes(n)) { project.students.push(n); importedCount++; } });
+      renderStudentList();
+
+      // 自動填入課程資訊（只在欄位是空的時候才填，避免覆蓋使用者已填的內容）
+      let filledInfo = [];
+      const nameEl = document.getElementById('proj-name');
+      const teacherEl = document.getElementById('proj-teacher');
+      const startEl = document.getElementById('proj-start');
+
+      if (parsed.courseName && nameEl && !nameEl.value.trim()) { nameEl.value = parsed.courseName; filledInfo.push('課程名稱'); }
+      if (parsed.teacher && teacherEl && !teacherEl.value.trim()) { teacherEl.value = parsed.teacher; filledInfo.push('授課老師'); }
+      if (parsed.startDate && startEl && !startEl.value.trim()) { startEl.value = parsed.startDate; filledInfo.push('開始日期'); }
+
+      let msg = `✅ 成功匯入 ${importedCount} 位學員`;
+      if (filledInfo.length) msg += `，並自動帶入${filledInfo.join('、')}`;
+      status.textContent = msg; status.style.color = 'var(--success)';
+    } catch(err) {
+      console.error(err);
+      status.textContent = '❌ 擷取失敗，請手動新增';
+      status.style.color = 'var(--danger)';
+    }
+  };
+  reader.readAsDataURL(file);
+}
+
+function addStudent() {
+  const inp = document.getElementById('new-student');
+  const name = inp.value.trim();
+  if (!name || project.students.includes(name)) return;
+  project.students.push(name); inp.value = '';
+  renderStudentList();
+}
+
+function deleteStudent(name) {
+  project.students = project.students.filter(s => s !== name);
+  renderStudentList();
+}
+
+function renderStudentList() {
+  const list = document.getElementById('student-list');
+  if (!list) return;
+  list.innerHTML = '';
+  project.students.forEach(name => {
+    const div = document.createElement('div'); div.className = 'student-item';
+    div.innerHTML = `<div class="s-avatar">${name.slice(0,1)}</div><div class="s-name">${name}</div><button class="s-del" onclick="deleteStudent('${name}')">✕</button>`;
+    list.appendChild(div);
+  });
+}
+
+function renderSessionStudents() {
+  const list = document.getElementById('session-student-list');
+  if (!list || currentSessionIdx === null) return;
+  const s = project.sessions[currentSessionIdx];
+  list.innerHTML = '';
+  project.students.forEach(name => {
+    const obs = (s.observations[name] || []);
+    const hasObs = obs.length > 0;
+    const div = document.createElement('div'); div.className = 'student-item';
+    div.innerHTML = `<div class="s-avatar">${name.slice(0,1)}</div><div class="s-name">${name}</div><div class="s-obs-count">${hasObs ? obs.length+'筆' : ''}</div><button class="s-obs-btn ${hasObs?'has':''}" onclick="openObsModal('${name}')">${hasObs?'✏️ 查看／編輯':'＋ 新增觀察'}</button>`;
+    list.appendChild(div);
+  });
+}
+
+// ===== SUPPLEMENT FIELDS =====
+function renderSupFieldsSession(currentValues) {
+  const container = document.getElementById('sup-fields-render');
+  if (!container) return;
+  container.innerHTML = '';
+  project.supFields.forEach(f => {
+    const div = document.createElement('div');
+    div.style.marginBottom = '12px';
+    div.innerHTML = `<div class="field"><label style="font-size:0.75rem;font-weight:500;color:var(--ink-light)">${f}</label><textarea placeholder="${f}…" oninput="updateSupValue('${f}',this.value)">${currentValues[f]||''}</textarea></div>`;
+    container.appendChild(div);
+  });
+  updateSupFieldPreview();
+}
+
+function updateSupValue(field, value) {
+  if (currentSessionIdx === null) return;
+  if (!project.sessions[currentSessionIdx].supValues) project.sessions[currentSessionIdx].supValues = {};
+  project.sessions[currentSessionIdx].supValues[field] = value;
+}
+
+function updateSupFieldPreview() {
+  const el = document.getElementById('sup-field-preview');
+  if (el) el.textContent = project.supFields.join('、');
+}
+
+// ===== FIELD MANAGER =====
+function openFieldMgr(mode) {
+  currentFieldMgrMode = mode;
+  const body = document.getElementById('field-mgr-body');
+  if (mode === 'obs') {
+    document.getElementById('field-mgr-title').textContent = '⚙️ 觀察欄位與類別管理';
+    body.innerHTML = `
+      <p style="font-size:0.76rem;color:var(--ink-muted);margin-bottom:10px">點擊欄位名稱可直接編輯，✕ 刪除。</p>
+      <div class="field-tags" id="fm-obs-tags"></div>
+      <div class="add-row"><input type="text" id="fm-obs-new" placeholder="新增觀察欄位" onkeydown="if(event.key==='Enter')fmAddObs()"><button class="btn-sm" onclick="fmAddObs()">＋ 新增</button></div>
+      <hr class="divider">
+      <div style="font-size:0.8rem;font-weight:600;color:var(--ink-light);margin-bottom:6px">📌 類別選項</div>
+      <p style="font-size:0.72rem;color:var(--ink-muted);margin-bottom:8px">填寫時可從下拉選擇或直接輸入。</p>
+      <div class="field-tags" id="fm-cat-tags"></div>
+      <div class="add-row"><input type="text" id="fm-cat-new" placeholder="新增類別" onkeydown="if(event.key==='Enter')fmAddCat()"><button class="btn-sm" onclick="fmAddCat()">＋ 新增</button></div>
+    `;
+    renderFmTags('obs'); renderFmTags('cat');
+  } else {
+    document.getElementById('field-mgr-title').textContent = '⚙️ 觀察者補充欄位管理';
+    body.innerHTML = `
+      <p style="font-size:0.76rem;color:var(--ink-muted);margin-bottom:10px">點擊名稱可編輯，✕ 刪除。</p>
+      <div class="field-tags" id="fm-sup-tags"></div>
+      <div class="add-row"><input type="text" id="fm-sup-new" placeholder="新增補充欄位" onkeydown="if(event.key==='Enter')fmAddSup()"><button class="btn-sm" onclick="fmAddSup()">＋ 新增</button></div>
+    `;
+    renderFmTags('sup');
+  }
+  document.getElementById('field-mgr-modal').classList.add('open');
+}
+
+function renderFmTags(type) {
+  const arr = type==='obs' ? project.obsFields : type==='cat' ? project.catOptions : project.supFields;
+  const containerId = 'fm-'+type+'-tags';
+  const container = document.getElementById(containerId);
+  if (!container) return;
+  container.innerHTML = '';
+  arr.forEach((f, i) => {
+    const tag = document.createElement('div'); tag.className = 'field-tag';
+    tag.innerHTML = '<input type="text" value="'+f+'" style="width:'+Math.max(50,f.length*13)+'px" class="field-tag-input"><span class="del-field">✕</span>';
+    // simpler approach:
+    const inp = tag.querySelector('input');
+    inp.onchange = () => {
+      if (type==='obs') project.obsFields[i]=inp.value;
+      else if (type==='cat') project.catOptions[i]=inp.value;
+      else project.supFields[i]=inp.value;
+      updateSupFieldPreview();
+    };
+    tag.querySelector('.del-field').onclick = () => fmDel(type, i);
+    container.appendChild(tag);
+  });
+}
+
+function fmDel(type, i) {
+  if (type==='obs') project.obsFields.splice(i,1);
+  else if (type==='cat') project.catOptions.splice(i,1);
+  else project.supFields.splice(i,1);
+  renderFmTags(type); updateSupFieldPreview();
+}
+
+function fmAddObs() { const v=document.getElementById('fm-obs-new').value.trim(); if(v){project.obsFields.push(v);document.getElementById('fm-obs-new').value='';renderFmTags('obs');} }
+function fmAddCat() { const v=document.getElementById('fm-cat-new').value.trim(); if(v){project.catOptions.push(v);document.getElementById('fm-cat-new').value='';renderFmTags('cat');} }
+function fmAddSup() { const v=document.getElementById('fm-sup-new').value.trim(); if(v){project.supFields.push(v);document.getElementById('fm-sup-new').value='';renderFmTags('sup');updateSupFieldPreview();} }
+
+function closeFieldMgr() {
+  document.getElementById('field-mgr-modal').classList.remove('open');
+  if (currentFieldMgrMode==='sup' && currentSessionIdx!==null) renderSupFieldsSession(project.sessions[currentSessionIdx].supValues||{});
+}
+
+// ===== OBS MODAL =====
+function openObsModal(name) {
+  currentEditStudent = name;
+  document.getElementById('obs-modal-title').textContent = `📝 ${name} — 觀察記錄`;
+  const s = project.sessions[currentSessionIdx];
+  tempObs = JSON.parse(JSON.stringify(s.observations[name] || []));
+  renderObsList();
+  document.getElementById('obs-modal').classList.add('open');
+}
+
+function closeObsModal() { document.getElementById('obs-modal').classList.remove('open'); currentEditStudent = null; tempObs = []; }
+
+function addObsEvent() {
+  const entry = {}; project.obsFields.forEach(f => entry[f] = ''); tempObs.push(entry); renderObsList();
+}
+
+function deleteObsEvent(i) { tempObs.splice(i,1); renderObsList(); }
+
+function renderObsList() {
+  const list = document.getElementById('obs-list');
+  list.innerHTML = '';
+  if (tempObs.length===0) { list.innerHTML = '<p style="font-size:0.78rem;color:var(--ink-muted);text-align:center;padding:10px 0">尚無記錄，點擊下方新增</p>'; return; }
+  tempObs.forEach((obs, i) => {
+    const card = document.createElement('div'); card.className = 'obs-card';
+    const fieldsHtml = project.obsFields.map(f => {
+      if (f==='類別') {
+        const lid = 'cat-list-'+i;
+        const opts = project.catOptions.map(c => '<option value="'+c+'">').join('');
+        return '<div class="obs-field"><label>'+f+'</label><input type="text" value="'+(obs[f]||'')+'" list="'+lid+'" placeholder="選擇或輸入…" oninput="tempObs['+i+'][\'' +f+ '\' ]=this.value"><datalist id="'+lid+'">'+opts+'</datalist></div>';
+      } else if (f==='觀察內容') {
+        return `<div class="obs-field"><label>${f}</label><textarea oninput="tempObs[${i}]['${f}']=this.value">${obs[f]||''}</textarea></div>`;
+      } else {
+        return `<div class="obs-field"><label>${f}</label><input type="text" value="${obs[f]||''}" placeholder="${f}…" oninput="tempObs[${i}]['${f}']=this.value"></div>`;
+      }
+    }).join('');
+    card.innerHTML = `<div class="obs-card-head"><span class="obs-card-num">事件 ${i+1}</span><button class="obs-card-del" onclick="deleteObsEvent(${i})">✕ 刪除</button></div><div class="obs-card-body">${fieldsHtml}</div>`;
+    list.appendChild(card);
+  });
+}
+
+function saveObs() {
+  if (!currentEditStudent || currentSessionIdx===null) return;
+  project.sessions[currentSessionIdx].observations[currentEditStudent] = JSON.parse(JSON.stringify(tempObs));
+  renderSessionStudents(); closeObsModal();
+}
+
+// ===== ANALYZE SESSION =====
+async function analyzeSession() {
+  saveSessionData();
+  const s = project.sessions[currentSessionIdx];
+  if (!s.transcript.trim()) { alert('請先填入課程逐字稿或觀察筆記'); return; }
+
+  document.getElementById('s-loading').classList.add('v');
+  document.getElementById('s-report').style.display = 'none';
+
+  const obsStudents = project.students.filter(n => (s.observations[n]||[]).length > 0);
+  const obsText = obsStudents.length > 0
+    ? obsStudents.map(n => {
+        const evts = (s.observations[n]||[]).map((e,i) => {
+          const fields = project.obsFields.map(f => f+'：'+(e[f]||'—')).join('　');
+          return '  事件'+(i+1)+'：'+fields;
+        }).join('\n');
+        return '【'+n+'】\n'+evts;
+      }).join('\n\n')
+    : '（無個別學員觀察記錄）';
+  const supText = project.supFields.map(f=>`${f}：${(s.supValues||{})[f]||'無'}`).join('｜');
+  const syllabusText = project.syllabus
+    ? `\n【課程講義／教案內容（用於比對老師實際授課是否符合課程設計）】\n${project.syllabus}\n`
+    : '';
+
+  const prompt = `你是資深課程觀察員與心理教育專家，請根據以下資料撰寫課程觀察分析報告，以繁體中文輸出JSON，不要任何前言或Markdown。
+
+【課程】${project.name}｜授課老師：${project.teacher}｜堂次：${s.session}｜日期：${s.date}
+【觀察者】${s.observer}｜在場：${s.presence==='yes'?'全程':'缺席'+s.absent}
+${syllabusText}
+【課程內容】${s.transcript}
+
+【觀察者補充】${supText}
+
+【個別學員觀察】${obsText}
+
+請輸出以下JSON（每個字串欄位都要填入實質內容，分析要具體，引用逐字稿中的具體事例。若有提供課程講義，請在「老師課程聚焦度」維度中明確比對實際授課內容與講義設計的吻合程度）：
+{"sections":[
+{"id":"dynamics","title":"一、團體動力","content":{"overall_atmosphere":"","opening_atmosphere":"","closing_atmosphere":"","active_moments":"","silent_moments":"","key_moments":"","member_roles":{"activators":"","observers":"","key_influencers":""},"special_events":""}},
+{"id":"reactions","title":"二、學員反應","content":{"engagement_arc":"","resonance_moments":[{"moment":"","evidence":""}],"resistance_moments":[{"moment":"","evidence":""}],"nonverbal_observations":"","verbal_observations":""}},
+{"id":"learning","title":"三、學員學習效果","content":{"comprehension_level":"","change_arc":{"start_state":"","end_state":"","observable_shift":""},"internalization_signs":"","peer_teaching":"","question_quality":"","needs_reinforcement":""}},
+{"id":"focus","title":"四、老師課程聚焦度","content":{"theme_clarity":"","focused_moments":"","time_management":"","questioning_skills":"","responsiveness":"","syllabus_alignment":"與課程講義的對照分析（若無講義則填空字串）","needs_improvement":""}},
+{"id":"students","title":"五、個別學員觀察報告","content":{"students":[{"name":"","state":"","engagement":"","learning":"","emotion":"","suggestion":""}],"no_obs_note":""}},
+{"id":"highlights","title":"六、亮點與延續建議","content":{"highlights":[{"point":"","reason":""}]}},
+{"id":"improvements","title":"七、下次課程改進建議","content":{"short_term":[{"suggestion":"","rationale":""}],"long_term":[{"suggestion":"","rationale":""}]}},
+{"id":"reflection","title":"八、觀察者自我反思","content":{"blind_spots":"","next_focus":"","growth_notes":""}},
+{"id":"summary","title":"九、整體觀察小結","content":{"narrative":""}}
+],"scores":{"engagement":0,"focus":0}}
+
+scores.engagement 和 scores.focus 請給出 1-10 的整數評分（engagement=本堂整體學員投入程度，focus=老師課程聚焦度）。`;
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: 'claude-sonnet-4-6', max_tokens: 5000, messages: [{ role: 'user', content: prompt }] })
+    });
+    const data = await res.json();
+    const parsed = JSON.parse(data.content.map(i=>i.text||'').join('').replace(/`{3}json|`{3}/g,'').trim());
+    s.report = parsed.sections;
+    s.scores = parsed.scores || { engagement: 5, focus: 5 };
+    document.getElementById('sr-session').textContent = s.session;
+    document.getElementById('sr-date').textContent = s.date;
+    document.getElementById('sr-observer').textContent = s.observer;
+    document.getElementById('sr-title').textContent = `${project.name} — ${s.session} 觀察報告`;
+    renderReportSections(s.report, 's-report-sections');
+    document.getElementById('s-report').style.display = 'block';
+    renderSessionNav();
+  } catch(err) {
+    console.error(err); alert('分析失敗，請確認內容後再試。');
+  } finally {
+    document.getElementById('s-loading').classList.remove('v');
+  }
+}
+
+// ===== RENDER REPORT =====
+function renderReportSections(sections, containerId) {
+  const container = document.getElementById(containerId);
+  container.innerHTML = '';
+  sections.forEach((sec, idx) => {
+    const div = document.createElement('div'); div.className = 'report-section';
+    div.innerHTML = `<div class="section-head" onclick="toggleSec(this)"><span class="s-num">${idx+1}</span><h3>${sec.title}</h3><span class="chev">▼</span></div><div class="section-body">${renderSecContent(sec.id, sec.content)}</div>`;
+    container.appendChild(div);
+  });
+}
+
+function toggleSec(head) { head.classList.toggle('collapsed'); head.nextElementSibling.classList.toggle('hidden'); }
+
+function renderSecContent(id, c) {
+  function tag(cls, text) { return '<span class="tag '+cls+'">'+text+'</span>'; }
+  function h4(t) { return '<h4>'+t+'</h4>'; }
+  function p(t) { return '<p>'+t+'</p>'; }
+  function opt(val, label) { return val ? h4(label)+'<p>'+val+'</p>' : ''; }
+
+  switch(id) {
+    case 'dynamics': {
+      let html = h4('整體氛圍')+p(c.overall_atmosphere);
+      html += h4('開場 vs 收尾');
+      html += p(tag('tag-b','開場')+c.opening_atmosphere);
+      html += p(tag('tag-w','收尾')+c.closing_atmosphere);
+      html += h4('互動流動');
+      html += p(tag('tag-g','活躍節點')+c.active_moments);
+      html += p(tag('tag-w','沉默節點')+c.silent_moments);
+      html += p(c.key_moments);
+      html += h4('成員角色');
+      html += p('<strong>帶動者：</strong>'+c.member_roles.activators);
+      html += p('<strong>觀望者：</strong>'+c.member_roles.observers);
+      html += p('<strong>關鍵影響：</strong>'+c.member_roles.key_influencers);
+      if (c.special_events) html += h4('特殊事件')+p(c.special_events);
+      return html;
+    }
+    case 'reactions': {
+      let html = h4('投入程度變化')+p(c.engagement_arc);
+      html += h4('共鳴時刻');
+      (c.resonance_moments||[]).forEach(m => {
+        html += p(tag('tag-g','共鳴')+'<strong>'+m.moment+'</strong>&nbsp;&nbsp;<span style="color:var(--ink-muted);font-size:0.8em">'+m.evidence+'</span>');
+      });
+      html += h4('抗拒／退縮時刻');
+      (c.resistance_moments||[]).forEach(m => {
+        html += p(tag('tag-w','退縮')+'<strong>'+m.moment+'</strong>&nbsp;&nbsp;<span style="color:var(--ink-muted);font-size:0.8em">'+m.evidence+'</span>');
+      });
+      if (c.verbal_observations) html += h4('語言觀察')+p(c.verbal_observations);
+      if (c.nonverbal_observations) html += h4('非語言觀察')+p(c.nonverbal_observations);
+      return html;
+    }
+    case 'learning': {
+      let html = h4('概念理解程度')+p(c.comprehension_level);
+      html += h4('學員改變弧線');
+      html += p(tag('tag-b','開始')+c.change_arc.start_state);
+      html += p(tag('tag-g','結束')+c.change_arc.end_state);
+      html += p('<strong>可觀察的位移：</strong>'+c.change_arc.observable_shift);
+      html += h4('內化跡象')+p(c.internalization_signs);
+      if (c.peer_teaching) html += h4('同儕教學現象')+p(c.peer_teaching);
+      html += h4('提問品質')+p(c.question_quality);
+      html += h4('待加強之處')+p(c.needs_reinforcement);
+      return html;
+    }
+    case 'focus': {
+      let html = h4('主題清晰度')+p(c.theme_clarity);
+      html += h4('聚焦時刻')+p(c.focused_moments);
+      html += h4('時間掌控')+p(c.time_management);
+      html += h4('提問技巧')+p(c.questioning_skills);
+      html += h4('對學員狀態的回應力')+p(c.responsiveness);
+      if (c.syllabus_alignment) html += h4('📘 與課程講義對照')+p(c.syllabus_alignment);
+      html += h4('待改進之處')+p(c.needs_improvement);
+      return html;
+    }
+    case 'students': {
+      const studs = (c.students||[]).filter(s=>s.name);
+      if (!studs.length) return '<p style="color:var(--ink-muted)">'+(c.no_obs_note||'本次無個別學員觀察記錄')+'</p>';
+      return studs.map(s => {
+        const raw = currentSessionIdx!==null ? (project.sessions[currentSessionIdx].observations[s.name]||[]) : [];
+        let tl = '';
+        if (raw.length) {
+          const evtHtml = raw.map((e,i) => {
+            const cat = e['類別']||'其他';
+            const time = e['時間點']||'';
+            const evtContent = e['觀察內容']||Object.values(e).filter(Boolean).join(' / ');
+            const timeStr = time ? '⏱ '+time : '事件'+(i+1);
+            return '<div class="obs-event"><div class="obs-event-time">'+timeStr+'</div><span class="obs-event-cat cat-'+cat+'">'+cat+'</span>'+evtContent+'</div>';
+          }).join('');
+          tl = '<h5>原始觀察事件</h5><div class="obs-timeline">'+evtHtml+'</div>';
+        }
+        return '<div class="src-card"><div class="src-head"><div class="src-av">'+s.name.slice(0,1)+'</div><div class="src-name">'+s.name+'</div></div><div class="src-body">'+tl+'<h5>整體狀態</h5><p>'+s.state+'</p><h5>參與投入</h5><p>'+s.engagement+'</p><h5>學習吸收</h5><p>'+s.learning+'</p><h5>情緒表現</h5><p>'+s.emotion+'</p><h5>🔆 針對性建議</h5><p><strong>'+s.suggestion+'</strong></p></div></div>';
+      }).join('');
+    }
+    case 'highlights': {
+      let html = h4('值得保留的做法');
+      (c.highlights||[]).forEach((hl,i) => {
+        html += '<div class="hl-box"><div class="hl-title">亮點 '+(i+1)+'</div><p><strong>'+hl.point+'</strong></p><p style="font-size:0.8em;color:var(--ink-light);margin-top:3px">'+hl.reason+'</p></div>';
+      });
+      return html;
+    }
+    case 'improvements': {
+      let html = h4('⚡ 短期建議（下堂課立即調整）');
+      (c.short_term||[]).forEach((s,i) => {
+        html += p('<strong>'+(i+1)+'. '+s.suggestion+'</strong><br><span style="color:var(--ink-muted);font-size:0.8em">'+s.rationale+'</span>');
+      });
+      html += '<h4 style="margin-top:16px">🔭 長期建議（課程整體設計）</h4>';
+      (c.long_term||[]).forEach((s,i) => {
+        html += p('<strong>'+(i+1)+'. '+s.suggestion+'</strong><br><span style="color:var(--ink-muted);font-size:0.8em">'+s.rationale+'</span>');
+      });
+      return html;
+    }
+    case 'reflection':
+      return h4('觀察盲點')+p(c.blind_spots)+h4('下次更留意')+p(c.next_focus)+h4('觀察者啟發')+p(c.growth_notes);
+    case 'summary':
+      return '<p style="line-height:2">'+c.narrative+'</p>';
+    default: return '';
+  }
+}
+
+// ===== CROSS-SESSION COMPARE =====
+async function runCompare() {
+  const analyzed = project.sessions.filter(s => s.report);
+  document.getElementById('compare-empty').style.display = analyzed.length < 2 ? 'block' : 'none';
+  document.getElementById('compare-content').style.display = analyzed.length >= 2 ? 'block' : 'none';
+  if (analyzed.length < 2) return;
+
+  document.getElementById('compare-loading').classList.add('v');
+  document.getElementById('compare-content').style.display = 'none';
+
+  // 畫圖表
+  const labels = analyzed.map(s => s.session);
+  const engScores = analyzed.map(s => s.scores?.engagement || 0);
+  const focScores = analyzed.map(s => s.scores?.focus || 0);
+
+  if (charts.engagement) charts.engagement.destroy();
+  if (charts.focus) charts.focus.destroy();
+
+  charts.engagement = new Chart(document.getElementById('chart-engagement'), {
+    type: 'line',
+    data: { labels, datasets: [{ label: '投入程度', data: engScores, borderColor: '#3d5a80', backgroundColor: 'rgba(61,90,128,0.1)', tension: 0.3, fill: true, pointBackgroundColor: '#3d5a80' }] },
+    options: { responsive: true, maintainAspectRatio: false, scales: { y: { min: 0, max: 10 } }, plugins: { legend: { display: false } } }
+  });
+
+  charts.focus = new Chart(document.getElementById('chart-focus'), {
+    type: 'line',
+    data: { labels, datasets: [{ label: '聚焦度', data: focScores, borderColor: '#c97d4e', backgroundColor: 'rgba(201,125,78,0.1)', tension: 0.3, fill: true, pointBackgroundColor: '#c97d4e' }] },
+    options: { responsive: true, maintainAspectRatio: false, scales: { y: { min: 0, max: 10 } }, plugins: { legend: { display: false } } }
+  });
+
+  // AI 跨堂分析
+  const sessionsData = analyzed.map(s => ({
+    session: s.session, date: s.date,
+    engagement: s.scores?.engagement,
+    focus: s.scores?.focus,
+    summary: s.report?.find(r=>r.id==='summary')?.content?.narrative || '',
+    studentObs: Object.entries(s.observations).map(([name, obs]) => `${name}：${obs.length}筆觀察`).join('、')
+  }));
+
+  const prompt = `你是資深課程觀察員，請根據以下多堂課程分析資料，撰寫跨堂總結報告。以繁體中文輸出JSON，不要Markdown。
+
+課程：${project.name}｜老師：${project.teacher}｜學員：${project.students.join('、')}
+
+各堂資料：
+${sessionsData.map(s=>'【'+s.session+'】'+s.date+'\n投入分數：'+s.engagement+'/10｜聚焦分數：'+s.focus+'/10\n本堂小結：'+s.summary+'\n學員觀察：'+s.studentObs).join('\n\n')}
+
+輸出JSON：
+{"summary":"跨堂整體趨勢分析（300字以上，分析團體動力變化、老師聚焦度趨勢、整體學習走向）",
+"student_tracks":[{"name":"學員姓名","trend":"跨堂觀察到的成長或變化","suggestions":"針對此學員的後續建議"}]}
+
+student_tracks 只包含有觀察記錄的學員。`;
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: 'claude-sonnet-4-6', max_tokens: 3000, messages: [{ role: 'user', content: prompt }] })
+    });
+    const data = await res.json();
+    const parsed = JSON.parse(data.content.map(i=>i.text||'').join('').replace(/`{3}json|`{3}/g,'').trim());
+
+    document.getElementById('compare-summary').innerHTML = parsed.summary.replace(/\n/g,'<br>');
+
+    const tracks = document.getElementById('student-tracks');
+    tracks.innerHTML = '';
+    if (parsed.student_tracks && parsed.student_tracks.length > 0) {
+      parsed.student_tracks.forEach(st => {
+        const div = document.createElement('div'); div.className = 'student-track-card';
+        // 各堂觀察事件數量
+        const sessionBadges = analyzed.map(s => {
+          const cnt = (s.observations[st.name]||[]).length;
+          return `<span class="session-badge">${s.session}: ${cnt}筆</span>`;
+        }).join('');
+        div.innerHTML = `
+          <div class="stc-head" onclick="this.nextElementSibling.classList.toggle('open')">
+            <div class="src-av">${st.name.slice(0,1)}</div>
+            <div style="flex:1"><div class="src-name">${st.name}</div><div style="font-size:0.7rem;color:var(--ink-muted);margin-top:3px">${sessionBadges}</div></div>
+            <span style="font-size:0.65rem;color:var(--ink-muted)">▼</span>
+          </div>
+          <div class="stc-body">
+            <h5>跨堂成長趨勢</h5><p>${st.trend}</p>
+            <h5>🔆 後續建議</h5><p><strong>${st.suggestions}</strong></p>
+          </div>`;
+        tracks.appendChild(div);
+      });
+    } else {
+      tracks.innerHTML = '<p class="empty-state">尚無足夠學員觀察資料進行跨堂比較。</p>';
+    }
+
+    document.getElementById('compare-content').style.display = 'block';
+  } catch(err) {
+    console.error(err); alert('跨堂分析失敗，請稍後再試。');
+  } finally {
+    document.getElementById('compare-loading').classList.remove('v');
+  }
+}
+
+// ===== SAVE / LOAD PROJECT =====
+function saveProject() {
+  saveSessionData();
+  const blob = new Blob([JSON.stringify(project, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `課程專案_${project.name||'未命名'}_${new Date().toLocaleDateString('zh-TW').replace(/\//g,'-')}.json`;
+  a.click(); URL.revokeObjectURL(url);
+}
+
+function loadProject(e) {
+  const file = e.target.files[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(ev) {
+    try {
+      project = JSON.parse(ev.target.result);
+      document.getElementById('sb-proj-name').textContent = project.name;
+      document.getElementById('nav-add-session').style.display = 'flex';
+      // 還原專案設定頁
+      document.getElementById('proj-name').value = project.name || '';
+      document.getElementById('proj-teacher').value = project.teacher || '';
+      document.getElementById('proj-total').value = project.totalSessions || '';
+      document.getElementById('proj-start').value = project.startDate || '';
+      document.getElementById('proj-observer').value = project.observer || '';
+      renderStudentList();
+      renderSessionNav();
+      updateSupFieldPreview();
+      showSyllabusPreview();
+      if (project.sessions.length > 0) loadSessionPage(0);
+      else showPage('project');
+      alert('✅ 專案載入成功！');
+    } catch { alert('❌ 載入失敗，請確認檔案格式。'); }
+  };
+  reader.readAsText(file);
+  e.target.value = '';
+}
+
+// ===== EXPORT WORD =====
+async function exportSessionWord() {
+  const s = project.sessions[currentSessionIdx];
+  if (!s || !s.report) return;
+  const { Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType, Table, TableRow, TableCell, WidthType } = docx;
+  const children = [];
+  children.push(new Paragraph({ text: `${project.name} — ${s.session} 觀察報告`, heading: HeadingLevel.HEADING_1, alignment: AlignmentType.CENTER, spacing: { after: 200 } }));
+  children.push(new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows: [
+    new TableRow({ children: [
+      new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: '堂次', bold: true, size: 20 })] })] }),
+      new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: s.session, size: 20 })] })] }),
+      new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: '日期', bold: true, size: 20 })] })] }),
+      new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: s.date, size: 20 })] })] }),
+    ]}),
+    new TableRow({ children: [
+      new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: '觀察者', bold: true, size: 20 })] })] }),
+      new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: s.observer, size: 20 })] })] }),
+      new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: '課程名稱', bold: true, size: 20 })] })] }),
+      new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: project.name, size: 20 })] })] }),
+    ]}),
+  ]}));
+  children.push(new Paragraph({ text: '', spacing: { after: 200 } }));
+  document.querySelectorAll('#s-report-sections .report-section').forEach(sec => {
+    const title = sec.querySelector('h3').textContent;
+    children.push(new Paragraph({ text: title, heading: HeadingLevel.HEADING_2, spacing: { before: 300, after: 120 } }));
+    sec.querySelectorAll('h4, p').forEach(el => {
+      const text = el.innerText.trim(); if (!text) return;
+      if (el.tagName==='H4') children.push(new Paragraph({ children: [new TextRun({ text, bold: true, size: 20, color: '3d5a80' })], spacing: { before: 160, after: 60 } }));
+      else children.push(new Paragraph({ children: [new TextRun({ text, size: 20 })], spacing: { after: 80 } }));
+    });
+  });
+  const blob = await docx.Packer.toBlob(new Document({ sections: [{ children }] }));
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `課程觀察_${project.name}_${s.session}_${s.date}.docx`;
+  a.click(); URL.revokeObjectURL(url);
+}
+
+async function exportCompareWord() {
+  const { Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType } = docx;
+  const children = [];
+  children.push(new Paragraph({ text: `${project.name} — 跨堂比較報告`, heading: HeadingLevel.HEADING_1, alignment: AlignmentType.CENTER, spacing: { after: 300 } }));
+  const summary = document.getElementById('compare-summary').innerText;
+  children.push(new Paragraph({ text: '跨堂整體趨勢分析', heading: HeadingLevel.HEADING_2, spacing: { before: 200, after: 100 } }));
+  summary.split('\n').forEach(line => {
+    if (line.trim()) children.push(new Paragraph({ children: [new TextRun({ text: line, size: 20 })], spacing: { after: 80 } }));
+  });
+  children.push(new Paragraph({ text: '學員個別成長軌跡', heading: HeadingLevel.HEADING_2, spacing: { before: 300, after: 100 } }));
+  document.querySelectorAll('.student-track-card').forEach(card => {
+    const name = card.querySelector('.src-name')?.innerText || '';
+    const body = card.querySelector('.stc-body')?.innerText || '';
+    children.push(new Paragraph({ children: [new TextRun({ text: name, bold: true, size: 22 })], spacing: { before: 200, after: 80 } }));
+    body.split('\n').forEach(line => {
+      if (line.trim()) children.push(new Paragraph({ children: [new TextRun({ text: line, size: 20 })], spacing: { after: 60 } }));
+    });
+  });
+  const blob = await docx.Packer.toBlob(new Document({ sections: [{ children }] }));
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `跨堂比較報告_${project.name}_${new Date().toLocaleDateString('zh-TW').replace(/\//g,'-')}.docx`;
+  a.click(); URL.revokeObjectURL(url);
+}
+
+function copySessionReport() {
+  let text = '';
+  document.querySelectorAll('#s-report-sections .report-section').forEach(s => {
+    text += s.querySelector('h3').textContent + '\n' + '-'.repeat(30) + '\n' + s.querySelector('.section-body').innerText + '\n\n';
+  });
+  navigator.clipboard.writeText(text).then(() => alert('已複製到剪貼簿'));
+}
+</script>
+</body>
+</html>
